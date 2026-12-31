@@ -1,0 +1,3 @@
+# The function checks its own shared secret, because the database calls it, not a player.
+[functions.send-push]
+verify_jwt = false
