@@ -1,0 +1,22 @@
+{
+  "round_seconds": 60,
+  "countdown_seconds": 3,
+  "submit_grace_seconds": 30,
+  "seed_word_length": 6,
+  "min_word_length": 2,
+  "word_scores": { "2": 100, "3": 300, "4": 600, "5": 1000, "6": 1500 },
+  "star_thresholds": [0.2, 0.4, 0.6],
+  "max_words_per_round": 200,
+  "match_expiry_days": 7,
+  "max_open_matches_per_friend": 3,
+  "match_history_limit": 50,
+  "match_seed_repeat_days": 60,
+  "daily_seed_repeat_days": 730,
+  "leaderboard_limit": 50,
+  "user_search_min_chars": 3,
+  "user_search_limit": 10,
+  "max_pending_friend_requests": 50,
+  "guest_retention_days": 90,
+  "daily_time_zone": "America/New_York",
+  "daily_history_limit": 365
+}

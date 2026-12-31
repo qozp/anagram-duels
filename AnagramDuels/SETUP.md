@@ -1,136 +1,82 @@
-# Anagram Duels – Setup Guide
+# Setup
 
-## Prerequisites
-- Xcode 15+
-- iOS 17+ deployment target
-- A Supabase account (free tier works)
+You need Xcode 26 or newer, a Supabase project, and a paid Apple Developer membership. Sign in with Apple
+and push notifications don't work with a free "Personal Team".
 
----
+## 1. Database
 
-## 1. Create Xcode Project
+In the Supabase dashboard, open **SQL Editor**, paste in all of `Database/setup.sql`, and run it.
 
-1. Open Xcode → **File → New → Project**
-2. Choose **App** (iOS, SwiftUI, Swift)
-3. Product name: `AnagramDuels`
-4. Bundle ID: `com.yourname.AnagramDuels`
-5. Save in the `AnagramDuels/` folder cloned from this repo
+**It deletes any existing Anagram Duels tables and their data first**, so only use it before launch.
+It either completes fully or changes nothing. If it fails on `pg_cron`, turn on that extension under
+**Database > Extensions** and run it again.
 
----
+The same steps are also in separate files: `reset.sql`, `schema.sql`, then `content.sql`.
 
-## 2. Add Swift Package: Supabase
+## 2. Sign-in
 
-1. Xcode → **File → Add Package Dependencies**
-2. URL: `https://github.com/supabase/supabase-swift`
-3. Version: Up to Next Major from `2.0.0`
-4. Add product: **Supabase**
+**Guests:** in Supabase, open **Authentication > Sign In / Providers** and turn on **Allow anonymous
+sign-ins** (so guests can play the Daily Challenge) and **Allow manual linking** (so they keep their streak
+when they sign in).
 
----
+**Apple:** on the same page, open **Apple**, enable it, and add the app's bundle ID to
+the client IDs: `com.stewgames.anagramduels`. The app uses the native sign-in, so no Services ID or key is needed.
 
-## 3. Add Source Files
+## 3. Run the app
 
-Copy all files from the scaffold into your Xcode project:
-- Drag the `AnagramDuels/` source folder into Xcode
-- Ensure **"Copy items if needed"** is checked
-- All `.swift` files must be added to the **AnagramDuels** target
+Open `AnagramDuels.xcodeproj` and press Run. Xcode adds the Sign in with Apple and Push Notifications
+capabilities to your App ID by itself. If it complains about a personal team, choose the paid team under
+**Signing & Capabilities** for both targets.
 
----
+To use a different Supabase project, change `AnagramDuels/Config/Supabase.xcconfig`. Use the
+publishable key there, never a secret key.
 
-## 4. Add words.txt
+Run the unit tests with Cmd-U.
 
-1. Obtain a word list file (one word per line, ~200k words)
-2. Rename to `words.txt`
-3. Drag into Xcode under `Resources/`
-4. Ensure it's added to the **AnagramDuels** target (check the box)
+## 4. Push notifications (optional)
 
----
+The game works without this. Players just don't get told when it's their turn.
 
-## 5. Configure Supabase
+1. In the Apple Developer portal, under **Keys**, create a key with Apple Push Notifications enabled and download
+   the `.p8` file.
+2. Install the [Supabase CLI](https://supabase.com/docs/guides/cli), then from this folder:
 
-### 5a. Run the Database Schema
-
-1. Open your Supabase project → **SQL Editor**
-2. Paste and run `Database/schema.sql`
-
-### 5b. Enable Apple Sign-In
-
-1. Supabase Dashboard → **Authentication → Providers**
-2. Enable **Apple**
-3. Follow the Apple Developer setup: create a Service ID, Key, and configure the callback URL
-
-### 5c. Set Up xcconfig (Local Secrets)
-
-1. Copy the template:
    ```bash
-   cp AnagramDuels/Config/Development.xcconfig.example AnagramDuels/Config/Development.xcconfig
+   supabase login
+   supabase link --project-ref YOUR-REF
+   supabase secrets set \
+     APNS_KEY_ID=YOUR-KEY-ID \
+     APNS_TEAM_ID=YOUR-TEAM-ID \
+     APNS_BUNDLE_ID=com.stewgames.anagramduels \
+     APNS_PRIVATE_KEY="$(cat AuthKey_YOUR-KEY-ID.p8)" \
+     PUSH_WEBHOOK_SECRET=A-LONG-RANDOM-STRING
+   supabase functions deploy send-push
    ```
-2. Open `Development.xcconfig` and fill in your values:
+
+3. In the SQL Editor, with the same random string:
+
+   ```sql
+   select vault.create_secret('https://YOUR-REF.supabase.co/functions/v1/send-push', 'push_function_url');
+   select vault.create_secret('A-LONG-RANDOM-STRING', 'push_webhook_secret');
    ```
-   SUPABASE_URL = https://your-project-id.supabase.co
-   SUPABASE_ANON_KEY = your-anon-key-here
-   ```
-3. In Xcode: select the **project** (not a target) → **Info** tab
-4. Under **Configurations**, set **Debug** to `Development`
 
-### 5d. Expose Keys in Info.plist
+4. Run `Database/push.sql`.
 
-Add these two entries to your `Info.plist`:
-```xml
-<key>SUPABASE_URL</key>
-<string>$(SUPABASE_URL)</string>
-<key>SUPABASE_ANON_KEY</key>
-<string>$(SUPABASE_ANON_KEY)</string>
-```
+## Changing rules or words
 
----
-
-## 6. Enable Capabilities
-
-In Xcode → Target → **Signing & Capabilities**:
-- Add **Sign In with Apple**
-- Add **Push Notifications**
-- Add **Remote Notifications** (under Background Modes)
-
----
-
-## 7. Seed Daily Challenges
+Edit `AnagramDuels/Resources/game_rules.json` or the lists in `Scripts/content/`, then:
 
 ```bash
-pip install supabase
-python Scripts/seed_daily_challenges.py \
-  --url https://your-project.supabase.co \
-  --key YOUR_SERVICE_ROLE_KEY \
-  --words-file AnagramDuels/Resources/words.txt \
-  --start-date 2025-01-01 \
-  --days 730
+pip install wordfreq
+python3 Scripts/generate_content.py
 ```
 
-> ⚠️ Use your **service role** key (not anon) for the seed script. Never put it in the app.
+Run the new `Database/content.sql` in the SQL Editor and commit the changed files.
 
----
+## Tests
 
-## 8. Set Up Auto-Cancel CRON (Optional for MVP)
-
-In Supabase → **Edge Functions**, create a scheduled function that calls:
-```sql
-SELECT cancel_stale_matches(7);
-```
-Schedule it to run daily.
-
----
-
-## 9. Build & Run
-
-Select an iPhone 17 simulator or device and press **Run (⌘R)**.
-
----
-
-## Continuing Development with Claude
-
-To get full context in a new Claude conversation:
-1. Use **Claude Projects** (claude.ai) — upload `CLAUDE.md` and key source files
-2. Or paste the contents of `CLAUDE.md` at the start of a new chat
-
-Key files to always share with Claude when asking for changes:
-- `CLAUDE.md` — architecture overview
-- The specific file(s) you want changed
-- `AppConfig.swift` if changing game rules
+| What | How |
+|---|---|
+| App logic | Cmd-U in Xcode |
+| Database | `Database/tests/run.sh` (needs a local Postgres: `brew install postgresql@16`) |
+| Push function | `deno test supabase/functions/send-push` |

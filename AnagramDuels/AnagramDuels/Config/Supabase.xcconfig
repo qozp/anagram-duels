@@ -1,0 +1,4 @@
+// Which Supabase project the app talks to. Both values are public: the database's
+// own access rules protect the data. Never put a secret or service-role key here.
+SUPABASE_HOST = xrfmmdinpnsqvtymicio.supabase.co
+SUPABASE_PUBLISHABLE_KEY = sb_publishable_jnSlP6gKATy_qXerOvVTNw_6KeIgSOO
